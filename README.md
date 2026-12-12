@@ -16,9 +16,9 @@ Supported cameras: these show up in `lsusb` as **`0bda:5840`** or **`0bda:5830`*
 | TOPDON TC001 and other Tiny1-C rebrands | `0bda:5830` | same core and protocol, not tested yet |
 
 **Phone camera on a desktop PC:** these cameras are sold as smartphone accessories with a
-**USB-C plug**. They work perfectly on a desktop or laptop through a simple **USB-C
-(female) to USB-A (male) adapter**. This was tested on a real workbench PC with the
-`0bda:5840` camera. Any USB 2.0 or faster port is enough.
+**USB-C plug**. They work perfectly on a desktop or laptop PC, either through a simple
+**USB-C to USB-A adapter** (tested on a workbench PC) or plugged straight into a USB-C
+port. See [Connecting the camera](#connecting-the-camera).
 
 It runs on Debian 12/13 and recent Ubuntu, with Python, PyQt6 and OpenCV. It needs no
 kernel driver, no root to run and no vendor SDK. Video uses the stock `uvcvideo` driver.
@@ -42,6 +42,26 @@ kernel driver, no root to run and no vendor SDK. Video uses the stock `uvcvideo`
   correction on demand.
 - **Rotate 90°**, for the camera on a stand or arm
 - Settings are remembered between runs.
+
+## Connecting the camera
+
+These cameras are made to plug into a phone, but a PC works just as well:
+
+- **Desktop or laptop with a USB-C port:** plug the camera straight in.
+- **PC with only USB-A ports** (the usual rectangular ones): use a **USB-C female to
+  USB-A male adapter**. Tested on a workbench PC with the `0bda:5840` camera: it works
+  perfectly.
+- **The adapter must carry data.** Some very cheap adapters are charge-only. If `lsusb`
+  doesn't show the camera, try another adapter.
+- **USB 2.0 is enough.** The camera uses about 5 MB/s, so any USB port works. If you use
+  a hub, prefer a powered one: the camera can draw up to 500 mA.
+- **Orientation:** USB-C plugs either way round. If the picture comes out upside down
+  or sideways because of how the camera sits, use **Rotate 90°** in the app.
+- **Check it's detected:** `lsusb` should list `0bda:5840` (or `0bda:5830`)
+  "Realtek Semiconductor Corp. USB Camera".
+
+On a virtual machine, pass the USB device through to the guest. It works, at about
+19 fps instead of 25.
 
 ## Install
 
