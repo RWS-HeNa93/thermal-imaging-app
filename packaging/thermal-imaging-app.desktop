@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Thermal Imaging
+GenericName=Thermal Camera Viewer
+Comment=Live view, spot temperatures, snapshots and video from a USB thermal camera
+Exec=@APP_DIR@/thermal-imaging-app
+Icon=camera-photo
+Terminal=false
+Categories=Graphics;Electronics;Utility;
+StartupWMClass=thermal-imaging-app

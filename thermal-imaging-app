@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launcher: runs the app from wherever this repository lives.
+APP_DIR="$(dirname "$(readlink -f "$0")")"
+exec env PYTHONPATH="$APP_DIR${PYTHONPATH:+:$PYTHONPATH}" python3 -m thermal_app "$@"

@@ -1,0 +1,8 @@
+# InfiRay Tiny1-C based USB thermal cameras: 0bda:5840 (this project's camera) and
+# 0bda:5830 (InfiRay P2 Pro, TOPDON TC001 and rebrands).
+#
+# Video itself goes through the stock uvcvideo driver (/dev/videoN, 'video' group).
+# This rule additionally lets the logged-in user (uaccess) and the 'plugdev' group
+# talk to the camera's USB vendor command channel, used for shutter calibration.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="5840", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="5830", MODE="0664", GROUP="plugdev", TAG+="uaccess"
