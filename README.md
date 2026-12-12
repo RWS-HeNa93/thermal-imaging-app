@@ -140,25 +140,6 @@ few seconds.
 | `Delete` | clear pinned points |
 | `Ctrl+Q` | quit |
 
-## Tips for motherboard diagnostics
-
-- **Finding a short:** with the board otherwise unpowered, feed the shorted rail from a
-  current-limited bench supply. Set the voltage no higher than the rail's normal voltage
-  (often about 1 V) and limit the current to 1–3 A. Leave *Mark hottest spot* on: the
-  shorted capacitor, MOSFET or chip shows up as the red marker within seconds.
-- **Compare against a good board** (or the good half of a symmetrical circuit). Untick
-  *Auto range* and set the same range for both, so the same colour means the same
-  temperature.
-- **Let the camera warm up** for 5–10 minutes for best absolute accuracy, then press
-  **Calibrate** before important measurements. Relative differences (the hot spot) are
-  reliable straight away.
-- **Shiny metal** (bare copper, solder, heatsinks, inductor cans) reflects heat and
-  reads far too low whatever the emissivity setting. Put a small piece of Kapton or
-  electrical tape on it and measure the tape (emissivity about 0.95).
-- **Range:** the camera runs in high-gain mode, about -20 to 150 °C, which covers
-  electronics. Anything at the top of that range is already a problem.
-- **Accuracy** is about ±2 °C or ±2 %, typical for this sensor class.
-
 ## How it works / driver notes
 
 - **Video:** the camera is a standard UVC device, handled by the **stock Linux
