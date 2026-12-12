@@ -15,6 +15,11 @@ Supported cameras: these show up in `lsusb` as **`0bda:5840`** or **`0bda:5830`*
 | InfiRay P2 Pro | `0bda:5830` | same core and protocol, not tested yet |
 | TOPDON TC001 and other Tiny1-C rebrands | `0bda:5830` | same core and protocol, not tested yet |
 
+**Phone camera on a desktop PC:** these cameras are sold as smartphone accessories with a
+**USB-C plug**. They work perfectly on a desktop or laptop through a simple **USB-C
+(female) to USB-A (male) adapter**. This was tested on a real workbench PC with the
+`0bda:5840` camera. Any USB 2.0 or faster port is enough.
+
 It runs on Debian 12/13 and recent Ubuntu, with Python, PyQt6 and OpenCV. It needs no
 kernel driver, no root to run and no vendor SDK. Video uses the stock `uvcvideo` driver.
 
