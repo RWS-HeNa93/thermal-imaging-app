@@ -1,9 +1,22 @@
-# Thermal Imaging App
+# Thermal Imaging App: Linux viewer for InfiRay P2 Pro / TOPDON TC001 / Tiny1-C thermal cameras
 
-A simple desktop app for the USB thermal camera `0bda:5840` ("Realtek USB Camera"),
-which is an **InfiRay Tiny1-C** 256×192 thermal core. It is built for motherboard
-diagnostics on Debian 13. The same core is in the InfiRay P2 Pro, TOPDON TC001 and
-rebrands (`0bda:5830`), which are supported too.
+A simple **Linux desktop app (GUI)** for cheap **256×192 USB thermal cameras** built on
+the **InfiRay Tiny1-C** core. It shows live radiometric thermal video and gives you the
+**temperature in °C at any point** you choose. It also tracks the hottest spot, takes
+snapshots and records video. It is made for **PCB and motherboard diagnostics**, such as
+finding shorted capacitors, MOSFETs and chips, and works for any electronics repair.
+
+Supported cameras: these show up in `lsusb` as **`0bda:5840`** or **`0bda:5830`**
+"Realtek Semiconductor Corp. USB Camera".
+
+| Camera | USB ID | Status |
+|---|---|---|
+| Generic 256×192 Tiny1-C USB thermal camera | `0bda:5840` | tested on real hardware |
+| InfiRay P2 Pro | `0bda:5830` | same core and protocol, not tested yet |
+| TOPDON TC001 and other Tiny1-C rebrands | `0bda:5830` | same core and protocol, not tested yet |
+
+It runs on Debian 12/13 and recent Ubuntu, with Python, PyQt6 and OpenCV. It needs no
+kernel driver, no root to run and no vendor SDK. Video uses the stock `uvcvideo` driver.
 
 ![screenshot](docs/screenshot.png)
 
@@ -144,8 +157,9 @@ few seconds.
   1.0). The app corrects them with `T = ((Tm⁴ - (1-ε)·Tr⁴) / ε)^¼`, assuming a reflected
   temperature `Tr` of 25 °C.
 
-Verified with: `0bda:5840`, part `Tiny1_C25603211XSWRXX`, firmware `Tiny_V3.17`,
-Debian 13.8, kernel 6.12.
+Tested with a `0bda:5840` camera (InfiRay Tiny1-C, firmware `Tiny_V3.17`) on
+Debian 13.8 with kernel 6.12. It works on the bench and in a VM with USB passthrough.
+Reports from P2 Pro / TC001 (`0bda:5830`) owners are welcome: please open an issue.
 
 ## Troubleshooting
 
@@ -176,3 +190,19 @@ Tests:
 python3 -m unittest discover -s tests      # no hardware needed
 python3 tests/hw_smoke.py /tmp/thermal-smoke  # drives the real GUI with the camera attached
 ```
+
+## Credits
+
+- [LeoDJ/P2Pro-Viewer](https://github.com/LeoDJ/P2Pro-Viewer) (MIT) reverse-engineered
+  the Tiny1-C USB vendor command protocol.
+- [stanelie/p2-viewer](https://github.com/stanelie/p2-viewer) documented the shutter
+  command, the auto-shutter behaviour and which commands are unsafe.
+- [leswright1977/PyThermalCamera](https://github.com/leswright1977/PyThermalCamera)
+  documented the 256×384 radiometric frame format of the TOPDON TC001.
+
+This project uses their findings in its own implementation; it contains no code copied
+from them.
+
+## License
+
+[MIT](LICENSE)
