@@ -27,23 +27,62 @@ rebrands (`0bda:5830`), which are supported too.
 
 ## Install
 
+This needs Debian 12 or 13 with a desktop (tested on Debian 13.8). Recent Ubuntu should
+work too. Run these steps as your normal user; the installer asks for `sudo` itself when
+it needs it.
+
 ```bash
-git clone https://github.com/RWS-HeNa93/thermal-imaging-app.git
-cd thermal-imaging-app
+git clone https://github.com/RWS-HeNa93/thermal-imaging-app.git ~/thermal-imaging-app
+cd ~/thermal-imaging-app
 ./install.sh
 ```
 
 `install.sh` does four things:
 1. It installs the Debian packages `python3-pyqt6 python3-opencv python3-numpy python3-usb`.
+   It records which packages it newly installed, so uninstalling can remove exactly
+   those.
 2. It installs the udev rule `packaging/60-thermal-camera.rules`, which gives your user
    access to the camera's command channel (needed for *Calibrate*).
 3. It adds a **Thermal Imaging** entry to the applications menu and a
    `thermal-imaging-app` command in `~/.local/bin`.
 4. It adds you to the `video` group if needed. If it does, log out and back in.
 
+The app runs from the folder you cloned, so keep that folder and don't move it. If you
+do move it, run `./install.sh` again from the new location. Running the installer again
+is always safe.
+
 Run it from the menu or with `thermal-imaging-app`. You can also run `./thermal-imaging-app`
 or `python3 -m thermal_app` from the repo. Use `--device /dev/videoN` to choose a camera
 manually.
+
+### Update
+
+```bash
+cd ~/thermal-imaging-app
+git pull
+./install.sh      # only needed if the update says so; harmless otherwise
+```
+
+The next start of the app runs the new version.
+
+### Uninstall
+
+```bash
+cd ~/thermal-imaging-app
+./uninstall.sh          # asks before removing packages and the folder
+./uninstall.sh -y       # same, without asking (for scripts)
+```
+
+`uninstall.sh` always removes the menu entry, the `thermal-imaging-app` command, the udev
+rule and the app's saved settings. It then asks about two more things:
+- **Debian packages:** it offers to remove only the packages `install.sh` added on this
+  machine, never ones that were there before. It also keeps any package that software
+  installed since then depends on.
+- **The app folder:** it offers to delete it. It warns you if the folder has
+  uncommitted changes, and `-y` never deletes a folder that has them.
+
+Your snapshots and videos in `~/Pictures/Thermal` and `~/Videos/Thermal` are never
+deleted. Your membership of the `video` group is also kept, since other cameras use it.
 
 The camera needs about 4 s after the stream starts before it sends data. It then runs a
 couple of automatic shutter calibrations, so the picture may look streaky for the first

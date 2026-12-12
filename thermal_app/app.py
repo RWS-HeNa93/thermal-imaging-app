@@ -570,7 +570,7 @@ class MainWindow(QMainWindow):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Viewer for InfiRay Tiny1-C based USB thermal cameras")
+    parser = argparse.ArgumentParser(prog="thermal-imaging-app", description="Viewer for InfiRay Tiny1-C based USB thermal cameras")
     parser.add_argument("--device", help="video device to use, e.g. /dev/video0 (default: auto-detect)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
