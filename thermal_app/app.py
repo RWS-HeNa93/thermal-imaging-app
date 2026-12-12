@@ -136,7 +136,7 @@ def _unique_path(directory: Path, stem: str, *suffixes: str) -> Path:
 
 
 class MainWindow(QMainWindow):
-    frame_received = pyqtSignal(object)
+    frame_received = pyqtSignal()
     camera_status = pyqtSignal(str)
     vendor_info = pyqtSignal(object)
     message = pyqtSignal(str)
@@ -156,6 +156,8 @@ class MainWindow(QMainWindow):
         self.recorder: VideoRecorder | None = None
         self.rotation = int(self.settings.value("rotation", 0)) % 360
         self._frame_times: list[float] = []
+        self._pending: Frame | None = None        # newest frame not yet shown (latest wins)
+        self._pending_lock = threading.Lock()
         self._camera_text = "Waiting for camera..."
 
         self._build_ui()
@@ -165,7 +167,7 @@ class MainWindow(QMainWindow):
         self.camera_status.connect(self.on_camera_status)
         self.vendor_info.connect(self.on_vendor_info)
         self.message.connect(lambda m: self.statusBar().showMessage(m, 8000))
-        self.camera = ThermalCamera(device, on_frame=self.frame_received.emit,
+        self.camera = ThermalCamera(device, on_frame=self._frame_from_camera,
                                     on_status=self.camera_status.emit, on_vendor=self.vendor_info.emit)
         self.camera.start()
 
@@ -327,7 +329,19 @@ class MainWindow(QMainWindow):
 
     # -- camera events ----------------------------------------------------------------
 
-    def on_frame(self, frame: Frame):
+    def _frame_from_camera(self, frame: Frame):
+        """Capture thread: keep only the newest frame so a slow display never lags behind."""
+        with self._pending_lock:
+            idle = self._pending is None
+            self._pending = frame
+        if idle:
+            self.frame_received.emit()
+
+    def on_frame(self):
+        with self._pending_lock:
+            frame, self._pending = self._pending, None
+        if frame is None:
+            return
         now = time.monotonic()
         self._frame_times = [t for t in self._frame_times if now - t < 2.0] + [now]
         if self.frozen or now < self.hold_until:
