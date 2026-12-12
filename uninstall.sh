@@ -90,6 +90,16 @@ remove_packages() {
     fi
 }
 
+delete_folder() {
+    local here
+    here="$(pwd -P 2>/dev/null || true)"
+    cd / && rm -rf -- "$APP_DIR"
+    echo "    Deleted."
+    case "$here/" in
+        "$APP_DIR"/*) echo "    (Your terminal is still inside the deleted folder - run 'cd ~'.)" ;;
+    esac
+}
+
 main() {
     case "${1:-}" in
         "") ;;
@@ -140,10 +150,10 @@ main() {
             if [ "$ASSUME_YES" -eq 1 ]; then
                 echo "==> Keeping $APP_DIR: it has uncommitted changes"
             elif ask "==> Delete the app folder $APP_DIR? It has UNCOMMITTED CHANGES"; then
-                cd / && rm -rf -- "$APP_DIR" && echo "    Deleted."
+                delete_folder
             fi
         elif ask "==> Delete the app folder $APP_DIR?"; then
-            cd / && rm -rf -- "$APP_DIR" && echo "    Deleted."
+            delete_folder
         fi
     fi
 
