@@ -33,6 +33,33 @@ def raw_to_celsius(raw: np.ndarray) -> np.ndarray:
     return raw.astype(np.float32) / 64.0 - 273.15
 
 
+UNIT_C = "C"
+UNIT_F = "F"
+UNIT_K = "K"
+
+
+def to_display(temps_c, unit: str = UNIT_C):
+    """Convert Celsius temperature(s) to the selected display unit."""
+    if unit == UNIT_F:
+        return temps_c * 9.0 / 5.0 + 32.0
+    if unit == UNIT_K:
+        return temps_c + 273.15
+    return temps_c
+
+
+def from_display(value: float, unit: str = UNIT_C) -> float:
+    """Convert a temperature in the selected display unit back to Celsius."""
+    if unit == UNIT_F:
+        return (value - 32.0) * 5.0 / 9.0
+    if unit == UNIT_K:
+        return value - 273.15
+    return value
+
+
+def unit_symbol(unit: str = UNIT_C) -> str:
+    return {"F": "°F", "K": "K"}.get(unit, "°C")
+
+
 def apply_emissivity(temps_c: np.ndarray, emissivity: float,
                      reflected_c: float = REFLECTED_TEMP_C) -> np.ndarray:
     """Correct blackbody-equivalent temperatures for the target's emissivity.
