@@ -34,6 +34,21 @@ class MeasureTest(unittest.TestCase):
         self.assertAlmostEqual(float(temps[0, 0]), 25.0, delta=0.02)
         self.assertAlmostEqual(float(temps[10, 20]), 80.0, delta=0.02)
 
+    def test_display_units(self):
+        self.assertAlmostEqual(measure.to_display(100.0, measure.UNIT_C), 100.0)
+        self.assertAlmostEqual(measure.to_display(100.0, measure.UNIT_F), 212.0)
+        self.assertAlmostEqual(measure.from_display(212.0, measure.UNIT_F), 100.0)
+        self.assertAlmostEqual(measure.from_display(-40.0, measure.UNIT_F), -40.0)
+        np.testing.assert_allclose(measure.to_display(np.array([0.0, 20.0]), measure.UNIT_F), [32.0, 68.0])
+        self.assertAlmostEqual(measure.to_display(0.0, measure.UNIT_K), 273.15)
+        self.assertAlmostEqual(measure.to_display(100.0, measure.UNIT_K), 373.15)
+        self.assertAlmostEqual(measure.from_display(273.15, measure.UNIT_K), 0.0)
+        self.assertAlmostEqual(measure.from_display(300.0, measure.UNIT_K), 26.85)
+        np.testing.assert_allclose(measure.to_display(np.array([-40.0, 20.0]), measure.UNIT_K), [233.15, 293.15])
+        self.assertEqual(measure.unit_symbol(measure.UNIT_C), "°C")
+        self.assertEqual(measure.unit_symbol(measure.UNIT_F), "°F")
+        self.assertEqual(measure.unit_symbol(measure.UNIT_K), "K")
+
     def test_bad_frame_size(self):
         with self.assertRaises(ValueError):
             measure.split_frame(np.zeros((192, 256, 2), np.uint8))
@@ -116,6 +131,12 @@ class RenderTest(unittest.TestCase):
             self.assertEqual(lut.dtype, np.uint8, name)
             self.assertGreater(len(np.unique(lut, axis=0)), 200, name)
 
+    def test_format_temp_units(self):
+        self.assertEqual(render.format_temp(60.0), "60.0 °C")
+        self.assertEqual(render.format_temp(60.0, measure.UNIT_C), "60.0 °C")
+        self.assertEqual(render.format_temp(60.0, measure.UNIT_F), "140.0 °F")
+        self.assertEqual(render.format_temp(60.0, measure.UNIT_K), "333.1 K")
+
     def test_compose(self):
         temps = np.linspace(20, 60, 192 * 256, dtype=np.float32).reshape(192, 256)
         (cx, cy), (hx, hy) = render.extremes(temps)
@@ -125,6 +146,10 @@ class RenderTest(unittest.TestCase):
         self.assertEqual((image.width(), image.height()), (256 * render.SCALE + render.BAR_W, 192 * render.SCALE))
         rgb = render.qimage_to_rgb(compose)
         self.assertEqual(rgb.shape, (576, 864, 3))
+        image_f = render.compose(temps, PALETTES["Iron"], 20, 60, markers, unit=measure.UNIT_F)
+        self.assertEqual(image_f.size(), image.size())
+        image_k = render.compose(temps, PALETTES["Iron"], 20, 60, markers, unit=measure.UNIT_K)
+        self.assertEqual(image_k.size(), image.size())
         # coldest corner uses the bottom of the palette, a pixel near the hot end the top
         np.testing.assert_array_equal(rgb[100, 30 * 3], PALETTES["Iron"][int((temps[33, 30] - 20) / 40 * 255)])
 
