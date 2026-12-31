@@ -7,6 +7,8 @@ import numpy as np
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 
+from .measure import UNIT_C, to_display, unit_symbol
+
 SCALE = 3      # thermal pixels are drawn 3x3 -> 768x576 image (plus the scale bar)
 BAR_W = 96     # width of the colour scale panel on the right
 
@@ -23,8 +25,8 @@ class Marker:
     kind: str = "point"    # point | hot | cold | center
 
 
-def format_temp(t: float) -> str:
-    return f"{t:.1f} °C"
+def format_temp(t: float, unit: str = UNIT_C) -> str:
+    return f"{to_display(t, unit):.1f} {unit_symbol(unit)}"
 
 
 def extremes(temps: np.ndarray):
@@ -44,7 +46,7 @@ def colorize(temps: np.ndarray, lut: np.ndarray, vmin: float, vmax: float, scale
 
 
 def compose(temps: np.ndarray, lut: np.ndarray, vmin: float, vmax: float,
-            markers: list[Marker], scale: int = SCALE) -> QImage:
+            markers: list[Marker], scale: int = SCALE, unit: str = UNIT_C) -> QImage:
     rgb = colorize(temps, lut, vmin, vmax, scale)
     h, w = rgb.shape[:2]
     image = QImage(w + BAR_W, h, QImage.Format.Format_RGB888)
@@ -54,7 +56,7 @@ def compose(temps: np.ndarray, lut: np.ndarray, vmin: float, vmax: float,
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
     p.drawImage(0, 0, QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888))
-    _draw_scale_bar(p, lut, vmin, vmax, w, h)
+    _draw_scale_bar(p, lut, vmin, vmax, w, h, unit)
     font = QFont()
     font.setPixelSize(13)
     font.setBold(True)
@@ -65,7 +67,7 @@ def compose(temps: np.ndarray, lut: np.ndarray, vmin: float, vmax: float,
     return image
 
 
-def _draw_scale_bar(p: QPainter, lut, vmin, vmax, x0, h):
+def _draw_scale_bar(p: QPainter, lut, vmin, vmax, x0, h, unit: str = UNIT_C):
     top, bottom = 34, h - 22
     bar = QRectF(x0 + 12, top, 16, bottom - top)
     gradient = np.ascontiguousarray(lut[::-1].reshape(256, 1, 3))
@@ -76,12 +78,12 @@ def _draw_scale_bar(p: QPainter, lut, vmin, vmax, x0, h):
     font = QFont()
     font.setPixelSize(12)
     p.setFont(font)
-    p.drawText(QRectF(x0, 8, BAR_W, 20), Qt.AlignmentFlag.AlignCenter, "°C")
+    p.drawText(QRectF(x0, 8, BAR_W, 20), Qt.AlignmentFlag.AlignCenter, unit_symbol(unit))
     ticks = 6
     for i in range(ticks):
         frac = i / (ticks - 1)
         y = top + frac * (bottom - top)
-        value = vmax - frac * (vmax - vmin)
+        value = to_display(vmax - frac * (vmax - vmin), unit)
         p.drawLine(QPointF(bar.right(), y), QPointF(bar.right() + 5, y))
         p.drawText(QRectF(bar.right() + 8, y - 8, BAR_W - 36, 16),
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, f"{value:.1f}")

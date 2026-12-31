@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 
 from . import __version__
 from .camera import Frame, ThermalCamera
-from .measure import apply_emissivity
+from .measure import UNIT_C, UNIT_F, UNIT_K, apply_emissivity, from_display, to_display, unit_symbol
 from .palettes import DEFAULT_PALETTE, PALETTES
 from .recorder import VideoRecorder
 from .render import SCALE, Marker, compose, extremes, format_temp, qimage_to_rgb
@@ -145,6 +145,9 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Thermal Imaging")
         self.settings = QSettings("thermal-imaging-app", "thermal-imaging-app")
+        self._unit = UNIT_C
+        self._vendor_info: dict | None = None
+        self._range_c = (20.0, 80.0)  # manual colour range, canonical Celsius
 
         self.raw: np.ndarray | None = None        # latest frame (rotated), emissivity 1.0
         self.temps: np.ndarray | None = None      # emissivity corrected, what is displayed
@@ -207,16 +210,24 @@ class MainWindow(QMainWindow):
         self.palette_box.currentTextChanged.connect(self._setting_changed)
         dform.addRow("Palette:", self.palette_box)
 
+        self.unit_box = QComboBox()
+        self.unit_box.addItem("°C", UNIT_C)
+        self.unit_box.addItem("°F", UNIT_F)
+        self.unit_box.addItem("K", UNIT_K)
+        self.unit_box.setToolTip("Temperature unit for all readouts, markers, scale bar and snapshots")
+        self.unit_box.currentIndexChanged.connect(self._unit_changed)
+        dform.addRow("Units:", self.unit_box)
+
         self.auto_range = QCheckBox("Auto range")
         self.auto_range.toggled.connect(self._auto_range_toggled)
         self.range_min = QDoubleSpinBox()
         self.range_max = QDoubleSpinBox()
         for box in (self.range_min, self.range_max):
-            box.setRange(-40.0, 600.0)
             box.setSingleStep(1.0)
             box.setDecimals(1)
-            box.setSuffix(" °C")
-            box.valueChanged.connect(self._setting_changed)
+        self.range_min.valueChanged.connect(lambda v: self._range_box_changed(0, v))
+        self.range_max.valueChanged.connect(lambda v: self._range_box_changed(1, v))
+        self._apply_unit()
         range_row = QHBoxLayout()
         range_row.addWidget(self.range_min)
         range_row.addWidget(QLabel("to"))
@@ -302,9 +313,19 @@ class MainWindow(QMainWindow):
         s = self.settings
         palette = s.value("palette", DEFAULT_PALETTE)
         self.palette_box.setCurrentText(palette if palette in PALETTES else DEFAULT_PALETTE)
+        unit = s.value("unit", UNIT_C)
+        if unit not in (UNIT_C, UNIT_F, UNIT_K):
+            unit = UNIT_C
+        self.unit_box.blockSignals(True)
+        self.unit_box.setCurrentIndex(self.unit_box.findData(unit))
+        self.unit_box.blockSignals(False)
+        self._unit = unit
+        self._apply_unit()
         self.emissivity.setValue(float(s.value("emissivity", 0.95)))
-        self.range_min.setValue(float(s.value("range_min", 20.0)))
-        self.range_max.setValue(float(s.value("range_max", 80.0)))
+        # range_min / range_max are stored in Celsius
+        self._range_c = (float(s.value("range_min", 20.0)),
+                         float(s.value("range_max", 80.0)))
+        self._show_range()
         self.auto_range.setChecked(s.value("auto_range", "true") == "true")
         self._auto_range_toggled(self.auto_range.isChecked())
         self.show_spots.setChecked(s.value("show_spots", "true") == "true")
@@ -318,9 +339,10 @@ class MainWindow(QMainWindow):
     def _save_settings(self):
         s = self.settings
         s.setValue("palette", self.palette_box.currentText())
+        s.setValue("unit", self._unit)
         s.setValue("emissivity", self.emissivity.value())
-        s.setValue("range_min", self.range_min.value())
-        s.setValue("range_max", self.range_max.value())
+        s.setValue("range_min", self._range_c[0])
+        s.setValue("range_max", self._range_c[1])
         s.setValue("auto_range", "true" if self.auto_range.isChecked() else "false")
         s.setValue("show_spots", "true" if self.show_spots.isChecked() else "false")
         s.setValue("show_center", "true" if self.show_center.isChecked() else "false")
@@ -359,19 +381,72 @@ class MainWindow(QMainWindow):
 
     def on_vendor_info(self, info):
         if isinstance(info, dict):
+            self._vendor_info = info
             self.cal_btn.setEnabled(True)
             self.cal_btn.setToolTip("Close the shutter and re-run the flat-field calibration (~3 s).\n"
                                     "Do it after the camera has warmed up or when the image looks streaky.")
-            gain = "high gain, -20..150 °C" if info.get("high_gain") else "low gain, up to ~450 °C"
-            part = info.get("part_number", "")
-            model = "InfiRay Tiny1-C" if part.startswith("Tiny1_C") else part.split("_")[0]
-            self.setWindowTitle(f"Thermal Imaging - {model} ({gain})")
+            self._update_title()
             self.camera_label.setToolTip(
                 f"Part: {info.get('part_number')}\nSerial: {info.get('serial')}\nFirmware: {info.get('firmware')}")
         else:
+            self._vendor_info = None
             self.cal_btn.setEnabled(False)
             self.cal_btn.setToolTip(f"Calibration unavailable: {info}")
             self.statusBar().showMessage(f"Calibration unavailable: {info}", 15000)
+
+    def _update_title(self):
+        info = self._vendor_info
+        if not info:
+            return
+        unit = self._unit
+        if info.get("high_gain"):
+            gain = (f"high gain, {to_display(-20.0, unit):.0f}.."
+                    f"{to_display(150.0, unit):.0f} {unit_symbol(unit)}")
+        else:
+            gain = f"low gain, up to ~{to_display(450.0, unit):.0f} {unit_symbol(unit)}"
+        part = info.get("part_number", "")
+        model = "InfiRay Tiny1-C" if part.startswith("Tiny1_C") else part.split("_")[0]
+        self.setWindowTitle(f"Thermal Imaging - {model} ({gain})")
+
+    # -- units ------------------------------------------------------------------------
+
+    def _apply_unit(self):
+        """Set the range spin boxes' suffix and limits to match self._unit."""
+        lo = to_display(-40.0, self._unit)
+        hi = to_display(600.0, self._unit)
+        for box in (self.range_min, self.range_max):
+            box.blockSignals(True)
+            box.setRange(lo, hi)
+            box.setSuffix(" " + unit_symbol(self._unit))
+            box.blockSignals(False)
+
+    def _show_range(self):
+        """Display the canonical Celsius range in the active unit."""
+        for box, value_c in ((self.range_min, self._range_c[0]), (self.range_max, self._range_c[1])):
+            box.blockSignals(True)
+            box.setValue(to_display(value_c, self._unit))
+            box.blockSignals(False)
+
+    def _range_box_changed(self, which: int, value: float):
+        """User edited one range box: store its value as canonical Celsius."""
+        value_c = from_display(value, self._unit)
+        if which == 0:
+            self._range_c = (value_c, self._range_c[1])
+        else:
+            self._range_c = (self._range_c[0], value_c)
+        self.refresh()
+
+    def _unit_changed(self, *args):
+        unit = self.unit_box.currentData()
+        if unit == self._unit:
+            return
+        # The spin boxes only display the canonical Celsius range, so switching
+        # units re-renders them without chaining any rounding.
+        self._unit = unit
+        self._apply_unit()
+        self._show_range()
+        self._update_title()
+        self.refresh()
 
     # -- rendering --------------------------------------------------------------------
 
@@ -382,7 +457,7 @@ class MainWindow(QMainWindow):
                 mid = (hi + lo) / 2
                 lo, hi = mid - 0.5, mid + 0.5
             return lo, hi
-        lo, hi = self.range_min.value(), self.range_max.value()
+        lo, hi = self._range_c
         return (lo, hi) if hi > lo else (hi, lo + 0.1)
 
     def refresh(self):
@@ -394,32 +469,33 @@ class MainWindow(QMainWindow):
         lo, hi = self._range(temps)
         (cold_x, cold_y), (hot_x, hot_y) = extremes(temps)
 
+        unit = self._unit
         markers = []
         if self.show_center.isChecked():
-            markers.append(Marker(w // 2, h // 2, format_temp(temps[h // 2, w // 2]), "center"))
+            markers.append(Marker(w // 2, h // 2, format_temp(temps[h // 2, w // 2], unit), "center"))
         if self.show_spots.isChecked():
-            markers.append(Marker(cold_x, cold_y, format_temp(temps[cold_y, cold_x]), "cold"))
-            markers.append(Marker(hot_x, hot_y, format_temp(temps[hot_y, hot_x]), "hot"))
+            markers.append(Marker(cold_x, cold_y, format_temp(temps[cold_y, cold_x], unit), "cold"))
+            markers.append(Marker(hot_x, hot_y, format_temp(temps[hot_y, hot_x], unit), "hot"))
         for i, (x, y) in enumerate(self.points, 1):
-            markers.append(Marker(x, y, f"P{i}  {format_temp(temps[y, x])}", "point"))
+            markers.append(Marker(x, y, f"P{i}  {format_temp(temps[y, x], unit)}", "point"))
 
         palette = PALETTES.get(self.palette_box.currentText(), PALETTES[DEFAULT_PALETTE])
-        self.image = compose(temps, palette, lo, hi, markers)
+        self.image = compose(temps, palette, lo, hi, markers, unit=unit)
         self.view.set_image(self.image, w, h)
 
-        self.max_label.setText(format_temp(temps[hot_y, hot_x]))
-        self.min_label.setText(format_temp(temps[cold_y, cold_x]))
-        self.center_label.setText(format_temp(temps[h // 2, w // 2]))
+        self.max_label.setText(format_temp(temps[hot_y, hot_x], unit))
+        self.min_label.setText(format_temp(temps[cold_y, cold_x], unit))
+        self.center_label.setText(format_temp(temps[h // 2, w // 2], unit))
         self._update_cursor()
         if self.points:
             self.points_label.setText("\n".join(
-                f"P{i}  ({x}, {y}):  {format_temp(temps[y, x])}" for i, (x, y) in enumerate(self.points, 1)))
+                f"P{i}  ({x}, {y}):  {format_temp(temps[y, x], unit)}" for i, (x, y) in enumerate(self.points, 1)))
         else:
             self.points_label.setText("No pinned points - left-click the image.")
         if self.auto_range.isChecked():
             for box, value in ((self.range_min, lo), (self.range_max, hi)):
                 box.blockSignals(True)
-                box.setValue(value)
+                box.setValue(to_display(value, unit))
                 box.blockSignals(False)
 
         if self.recorder is not None:
@@ -430,7 +506,7 @@ class MainWindow(QMainWindow):
             x, y = self.hover
             h, w = self.temps.shape
             if x < w and y < h:
-                text = format_temp(self.temps[y, x])
+                text = format_temp(self.temps[y, x], self._unit)
                 self.cursor_label.setText(text)
                 self.view.cursor_text = text
                 return
@@ -443,6 +519,8 @@ class MainWindow(QMainWindow):
     def _auto_range_toggled(self, auto: bool):
         self.range_min.setEnabled(not auto)
         self.range_max.setEnabled(not auto)
+        if not auto:
+            self._show_range()
         self.refresh()
 
     def _update_status(self):

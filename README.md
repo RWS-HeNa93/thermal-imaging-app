@@ -31,8 +31,11 @@ kernel driver, no root to run and no vendor SDK. Video uses the stock `uvcvideo`
 - **Temperature anywhere**: hover over the image for an instant °C reading. Left-click
   pins up to 9 measurement points (P1, P2, ...) and right-click removes one.
 - **Hottest / coldest spot** tracked automatically. This finds a shorted component fast.
+- **°C / °F / K units**: readouts, markers, the scale bar, PNG snapshots and
+  recordings switch between Celsius, Fahrenheit and Kelvin, and the choice is
+  remembered. The CSV export always stays in °C.
 - **Snapshots** (`S`): a PNG of exactly what you see (markers and scale bar included),
-  plus a CSV with all 49,152 temperatures for analysis in a spreadsheet.
+  plus a CSV with all 49,152 temperatures (in °C) for analysis in a spreadsheet.
 - **Video recording** (`R`): an H.264 MP4 of the annotated view, in real time.
 - **Freeze** (`Space`): stop the picture and probe temperatures at leisure.
 - **Manual range lock**: fix the colour scale (e.g. 25–60 °C) to compare boards or
